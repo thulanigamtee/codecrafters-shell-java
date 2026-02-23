@@ -13,7 +13,13 @@ public class Main {
 
           String input = scanner.nextLine();
           if(input.equals("exit")) break;
-          System.out.println(input + ": command not found");
+          if(input.startsWith("echo")) {
+            if(input.length() > 5) {
+            System.out.println(input.substring(5, input.length()));
+            }
+          } else {
+            System.out.println(input + ": command not found");
+          }
         }
     }
 }
