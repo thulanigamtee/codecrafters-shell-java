@@ -37,7 +37,7 @@ public class Main {
               }
             }
 
-            if(!found) System.out.println("argument: not found");
+            if(!found) System.out.println(argument + ": not found");
 
           } else System.out.println(command + ": command not found");
 
