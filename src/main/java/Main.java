@@ -37,7 +37,7 @@ public class Main {
               }
             }
 
-            if(!found) System.out.println("invalid_mango_command: not found");
+            if(!found) System.out.println("argument: not found");
 
           } else System.out.println(command + ": command not found");
 
