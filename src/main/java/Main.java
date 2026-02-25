@@ -1,4 +1,6 @@
+import java.io.File;
 import java.util.Scanner;
+import java.util.regex.Pattern;
 
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -34,6 +36,23 @@ public class Main {
                 System.out.println(argument + " is a shell builtin");
                 found = true;
                 break;
+              }
+            }
+
+            if(found) continue;
+
+            String pathEnv = System.getenv("PATH");
+            if(pathEnv != null && !pathEnv.isEmpty()) {
+              String[] dirs = pathEnv.split(Pattern.quote(File.pathSeparator));
+              for(String dir: dirs) {
+                if(dir.isEmpty()) dir = ".";
+                File candidate  = new File(dir, argument);
+                
+                if(candidate.exists() && candidate.isFile() && candidate.canExecute()) {
+                  System.out.println(argument + " is " + candidate.getAbsolutePath());
+                  found = true;
+                  break;
+                }
               }
             }
 
