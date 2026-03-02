@@ -8,7 +8,7 @@ import java.util.Set;
 
 public class Main {
 
-    private static Set<String> builtinCommands = Set.of("echo", "type", "exit");
+    private static Set<String> builtinCommands = Set.of("echo", "type", "exit", "pwd");
 
     public static void main(String[] args) throws Exception {
 
@@ -25,6 +25,9 @@ public class Main {
                 } else if (commands[0].equals("type")) {
                     type(commands[1]);
                     continue;
+                } else if(commands[0].equals("pwd")) {
+                  pwd();
+                  continue;
                 }
 
                 Optional<String> executablePath = findExecutableInPath(commands[0]);
@@ -37,6 +40,10 @@ public class Main {
                 System.out.println(commands[0] + ": command not found");
             }
         }
+    }
+
+    public static void pwd() {
+      System.out.println(System.getProperty("User.dir"));
     }
 
     public static Optional<String> findExecutableInPath(String command) {
