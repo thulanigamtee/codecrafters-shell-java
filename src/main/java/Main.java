@@ -1,101 +1,70 @@
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.Optional;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
 
 public class Main {
-
-    private static Set<String> builtinCommands = Set.of("echo", "type", "exit", "pwd", "cd");
-
-    private static Path currentDir = Path.of(System.getProperty("user.dir")).toAbsolutePath().normalize();
-
     public static void main(String[] args) throws Exception {
+        Scanner scanner = new Scanner(System.in);
+        String cwd = System.getProperty("user.dir");
+        Set<String> builtins = new HashSet<String>(Arrays.asList(new String[]{"exit", "echo", "type", "pwd", "cd"}));
 
-        try (Scanner scanner = new Scanner(System.in)) {
-            while (true) {
-                System.out.print("$ ");
-
-                String[] commands = scanner.nextLine().split(" ");
-                if (commands[0].equals("exit")) {
-                    break;
-                } else if (commands[0].equals("echo")) {
-                    System.out.println(String.join(" ", Arrays.copyOfRange(commands, 1, commands.length)));
-                    continue;
-                } else if (commands[0].equals("type")) {
-                    type(commands[1]);
-                    continue;
-                } else if(commands[0].equals("pwd")) {
-                  pwd();
-                  continue;
-                } else if(commands[0].equals("cd")) {
-                  if(commands.length < 2) {
-                    System.out.println("cd: missing operand");
-                  } else cd(commands[1]);
-                  continue;
-                }
-
-                Optional<String> executablePath = findExecutableInPath(commands[0]);
-                if (executablePath.isPresent()) {
-                    Process process = new ProcessBuilder(commands).inheritIO().start();
-                    process.waitFor();
-                    continue;
-                }
-
-                System.out.println(commands[0] + ": command not found");
-            }
-        }
-    }
-
-    public static void pwd() {
-      System.out.println(System.getProperty("user.dir"));
-    }
-
-    
-    public static void cd(String target) {
-        Path targetPath = Path.of(target);
-
-        if (!targetPath.isAbsolute()) {
-            System.out.println("cd: " + target + ": No such file or directory");
-            return;
-        }
-
-        if (!Files.exists(targetPath) || !Files.isDirectory(targetPath)) {
-            System.out.println("cd: " + target + ": No such file or directory");
-            return;
-        }
-
-        currentDir = targetPath.toAbsolutePath().normalize();
-    }
-
-
-    public static Optional<String> findExecutableInPath(String command) {
-        String envPath = System.getenv("PATH");
-
-        for (String dirName : envPath.split(File.pathSeparator)) {
-            Path filePath = Path.of(dirName, command);
-            if (Files.exists(filePath) && Files.isExecutable(filePath)) {
-                return Optional.of(filePath.toAbsolutePath().toString());
+        String PATH = System.getenv("PATH");
+        Map<String, String> commands = new HashMap<String, String>();
+        for (String dir : PATH.split(":")) {
+            File dirFile = new File(dir);
+            File[] children = dirFile.listFiles();
+            if (children == null)
+                continue;
+            for (File file : dirFile.listFiles()) {
+                if (Files.isExecutable(file.toPath()))
+                    commands.put(file.getName(), file.getAbsolutePath());
             }
         }
 
-        return Optional.empty();
-    }
-
-    public static void type(String command) {
-        if (builtinCommands.contains(command)) {
-            System.out.println(command + " is a shell builtin");
-            return;
+        while (true) {
+            System.out.print("$ ");
+            String input = scanner.nextLine();
+            String[] words = input.split(" ");
+            String cmd = words[0];
+            if (cmd.equals("exit"))
+                System.exit(0);
+            else if (cmd.equals("echo"))
+                System.out.println(input.substring(5));
+            else if (cmd.equals("pwd"))
+                System.out.println(cwd);
+            else if (cmd.equals("cd")) {
+                File dir = new File(words[1]);
+                if (dir.isDirectory())
+                    cwd = words[1];
+                else
+                    System.out.println("cd: " + words[1] + ": No such file or directory");
+            }
+            else if (cmd.equals("type")) {
+                String subcmd = words[1];
+                if (builtins.contains(subcmd))
+                    System.out.println(subcmd + " is a shell builtin");
+                else if (commands.containsKey(subcmd))
+                    System.out.println(subcmd + " is " + commands.get(subcmd));
+                else
+                    System.out.println(subcmd + ": not found");
+            } else if (commands.containsKey(cmd)) {
+                ProcessBuilder processBuilder = new ProcessBuilder(words);
+                Process process = processBuilder.start();
+                BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    System.out.println(line);
+                }
+            }
+            else
+                System.out.println(input + ": command not found");
         }
-
-        Optional<String> executablePath = findExecutableInPath(command);
-        if (executablePath.isPresent()) {
-            System.out.println(command + " is " + executablePath.get());
-            return;
-        }
-
-        System.out.println(command + ": not found");
     }
 }
