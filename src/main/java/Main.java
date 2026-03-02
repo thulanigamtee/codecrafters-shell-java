@@ -43,7 +43,7 @@ public class Main {
     }
 
     public static void pwd() {
-      System.out.println(System.getProperty("User.dir"));
+      System.out.println(System.getProperty("user.dir"));
     }
 
     public static Optional<String> findExecutableInPath(String command) {
