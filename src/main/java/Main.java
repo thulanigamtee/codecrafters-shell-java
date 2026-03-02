@@ -90,6 +90,11 @@ public class Main {
         List<String> cmd = new ArrayList<>();
         cmd.add(executable.getAbsolutePath());
 
+        cmd.add("sh");
+        cmd.add("-c");
+        cmd.add("exec \"$0\" \"$@\"");
+        cmd.add(command);
+
         if (!argument.isEmpty()) {
           String[] argsParts = argument.split(" ");
           for (String a : argsParts) {
