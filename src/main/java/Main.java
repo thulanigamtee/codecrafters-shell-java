@@ -13,7 +13,7 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         String cwd = System.getProperty("user.dir");
-        Set<String> builtins = new HashSet<String>(Arrays.asList(new String[]{"exit", "echo", "type", "pwd", "cd"}));
+        Set<String> builtins = new HashSet<>(Arrays.asList(new String[]{"exit", "echo", "type", "pwd", "cd"}));
 
         String PATH = System.getenv("PATH");
         Map<String, String> commands = new HashMap<String, String>();
