@@ -40,19 +40,32 @@ public class Main {
       else if (cmd.equals("pwd"))
         System.out.println(cwd);
       else if (cmd.equals("cd")) {
+        String target;
 
         if (words.length < 2) {
-          System.out.println("cd: missing argument");
-          continue;
+          target = "~";
+        } else {
+          target = words[1];
         }
 
-        String target = words[1];
+        String home = System.getenv("HOME");
+
         File dir;
-        if (new File(target).isAbsolute()) {
-          dir = new File(target);
+
+        if (target.equals("~")) {
+          dir = new File(home);
+        } else if (target.startsWith("~/")) {
+          dir = new File(home, target.substring(2));
         } else {
-          dir = new File(cwd, target);
+          File raw = new File(target);
+
+          if (raw.isAbsolute()) {
+            dir = raw;
+          } else {
+            dir = new File(cwd, target);
+          }
         }
+
         File canonicalDir = dir.getCanonicalFile();
 
         if (canonicalDir.exists() && canonicalDir.isDirectory()) {
