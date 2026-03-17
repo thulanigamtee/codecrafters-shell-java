@@ -80,7 +80,6 @@ public class Main {
       } else {
         System.out.println(input + ": command not found");
       }
-      scanner.close();
     }
   }
 }
