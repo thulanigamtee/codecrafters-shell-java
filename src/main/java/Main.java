@@ -26,7 +26,7 @@ public class Main {
         continue;
       }
 
-      if (Character.isWhitespace(c) && !inSingleQuote && inDoubleQuote) {
+      if (Character.isWhitespace(c) && !inSingleQuote && !inDoubleQuote) {
         if (current.length() > 0) {
           tokens.add(current.toString());
           current.setLength(0);
