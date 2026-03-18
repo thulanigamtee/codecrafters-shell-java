@@ -12,9 +12,31 @@ public class Main {
     StringBuilder current = new StringBuilder();
     boolean inSingleQuote = false;
     boolean inDoubleQuote = false;
+    boolean escaping = false;
 
     for (int i = 0; i < input.length(); i++) {
       char c = input.charAt(i);
+
+      if (escaping) {
+        if (inSingleQuote) {
+          current.append(c);
+        } else if (inDoubleQuote) {
+          if (c == '"' || c == '\\' || c == '$') {
+            current.append(c);
+          } else {
+            current.append('\\').append(c);
+          }
+        } else {
+          current.append(c);
+        }
+        escaping = false;
+        continue;
+      }
+
+      if (c == '\\' && !inSingleQuote) {
+        escaping = true;
+        continue;
+      }
 
       if (c == '\'' && !inDoubleQuote) {
         inSingleQuote = !inSingleQuote;
@@ -34,6 +56,10 @@ public class Main {
       } else {
         current.append(c);
       }
+    }
+
+    if (escaping) {
+      current.append('\\');
     }
 
     if (current.length() > 0) {
