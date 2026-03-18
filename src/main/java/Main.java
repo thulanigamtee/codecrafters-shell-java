@@ -37,15 +37,6 @@ public class Main {
 
             if (!inSingle && !inDouble) {
 
-                if (c == '>') {
-                    if (current.length() > 0) {
-                        tokens.add(current.toString());
-                        current.setLength(0);
-                    }
-                    tokens.add(">");
-                    continue;
-                }
-
                 if (c == '1' && i + 1 < input.length() && input.charAt(i + 1) == '>') {
                     if (current.length() > 0) {
                         tokens.add(current.toString());
@@ -53,6 +44,15 @@ public class Main {
                     }
                     tokens.add("1>");
                     i++;
+                    continue;
+                }
+
+                if (c == '>') {
+                    if (current.length() > 0) {
+                        tokens.add(current.toString());
+                        current.setLength(0);
+                    }
+                    tokens.add(">");
                     continue;
                 }
             }
@@ -82,8 +82,8 @@ public class Main {
         return tokens.toArray(new String[0]);
     }
 
-    private static void writeOutput(String stdoutFile, String text) throws IOException {
-        FileWriter fw = new FileWriter(stdoutFile, false); // overwrite
+    private static void writeOutputToFile(String path, String text) throws IOException {
+        FileWriter fw = new FileWriter(path, false);    // overwrite
         fw.write(text);
         fw.close();
     }
@@ -95,14 +95,14 @@ public class Main {
 
         Set<String> builtins = new HashSet<>(Arrays.asList("exit", "echo", "pwd", "cd", "type"));
 
-        String PATH = System.getenv("PATH");
         Map<String, String> commands = new HashMap<>();
-        for (String dir : PATH.split(":")) {
-            File d = new File(dir);
-            File[] list = d.listFiles();
-            if (list == null) continue;
+        String PATH = System.getenv("PATH");
+        for (String d : PATH.split(":")) {
+            File dir = new File(d);
+            File[] files = dir.listFiles();
+            if (files == null) continue;
 
-            for (File f : list) {
+            for (File f : files) {
                 if (Files.isExecutable(f.toPath())) {
                     commands.put(f.getName(), f.getAbsolutePath());
                 }
@@ -110,9 +110,12 @@ public class Main {
         }
 
         while (true) {
+
             System.out.print("$ ");
             String input = scanner.nextLine();
-            if (input.trim().isEmpty()) continue;
+
+            if (input.trim().isEmpty())
+                continue;
 
             String[] tokens = tokenize(input);
             if (tokens.length == 0) continue;
@@ -137,9 +140,7 @@ public class Main {
             String cmd = tokens[0];
 
 
-            if (cmd.equals("exit")) {
-                System.exit(0);
-            }
+            if (cmd.equals("exit")) System.exit(0);
 
             else if (cmd.equals("echo")) {
                 StringBuilder out = new StringBuilder();
@@ -152,13 +153,14 @@ public class Main {
                 if (stdoutFile == null)
                     System.out.print(out.toString());
                 else
-                    writeOutput(stdoutFile, out.toString());
+                    writeOutputToFile(stdoutFile, out.toString());
             }
 
             else if (cmd.equals("pwd")) {
                 String out = cwd + "\n";
+
                 if (stdoutFile == null) System.out.print(out);
-                else writeOutput(stdoutFile, out);
+                else writeOutputToFile(stdoutFile, out);
             }
 
             else if (cmd.equals("cd")) {
@@ -168,27 +170,35 @@ public class Main {
 
                 if (target.equals("~")) dir = new File(home);
                 else if (target.startsWith("~/")) dir = new File(home, target.substring(2));
-                else dir = new File(cwd, target);
+                else {
+                    File raw = new File(target);
+                    dir = raw.isAbsolute() ? raw : new File(cwd, target);
+                }
 
                 File canon = dir.getCanonicalFile();
-                if (canon.exists() && canon.isDirectory()) cwd = canon.getAbsolutePath();
-                else System.out.println("cd: " + target + ": No such file or directory");
+                if (canon.exists() && canon.isDirectory())
+                    cwd = canon.getAbsolutePath();
+                else
+                    System.out.println("cd: " + target + ": No such file or directory");
             }
 
             else if (cmd.equals("type")) {
-                String t = tokens[1];
+                String name = tokens[1];
                 String out;
 
-                if (builtins.contains(t)) out = t + " is a shell builtin\n";
-                else if (commands.containsKey(t)) out = t + " is " + commands.get(t) + "\n";
-                else out = t + ": not found\n";
+                if (builtins.contains(name))
+                    out = name + " is a shell builtin\n";
+                else if (commands.containsKey(name))
+                    out = name + " is " + commands.get(name) + "\n";
+                else
+                    out = name + ": not found\n";
 
                 if (stdoutFile == null) System.out.print(out);
-                else writeOutput(stdoutFile, out);
+                else writeOutputToFile(stdoutFile, out);
             }
 
-
             else if (commands.containsKey(cmd)) {
+
                 ProcessBuilder pb = new ProcessBuilder(tokens);
                 pb.directory(new File(cwd));
 
@@ -196,17 +206,19 @@ public class Main {
                     pb.redirectOutput(new File(stdoutFile));
                 }
 
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
                 Process p = pb.start();
 
                 if (stdoutFile == null) {
-                    BufferedReader reader = new BufferedReader(
-                            new InputStreamReader(p.getInputStream())
-                    );
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        System.out.println(line);
+                    InputStream is = p.getInputStream();
+                    int b;
+                    while ((b = is.read()) != -1) {
+                        System.out.write(b);
                     }
                 }
+
+                p.waitFor();
             }
 
             else {
