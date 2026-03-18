@@ -2,44 +2,82 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
 import java.nio.file.Files;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Scanner;
-import java.util.Set;
+import java.util.*;
 
 public class Main {
+
+  private static String[] tokenize(String input) {
+
+    List<String> tokens = new ArrayList<>();
+    StringBuilder current = new StringBuilder();
+    boolean inSingleQuote = false;
+
+    for (int i = 0; i < input.length(); i++) {
+      char c = input.charAt(i);
+
+      if (c == '\'') {
+        inSingleQuote = !inSingleQuote;
+      } else if (Character.isWhitespace(c) && !inSingleQuote) {
+        if (current.length() > 0) {
+          tokens.add(current.toString());
+          current.setLength(0);
+        }
+      } else {
+        current.append(c);
+      }
+    }
+
+    if (current.length() > 0) {
+      tokens.add(current.toString());
+    }
+
+    return tokens.toArray(new String[0]);
+
+  }
+
   public static void main(String[] args) throws Exception {
+
     Scanner scanner = new Scanner(System.in);
     String cwd = System.getProperty("user.dir");
     Set<String> builtins = new HashSet<>(Arrays.asList(new String[] { "exit", "echo", "type", "pwd", "cd" }));
 
     String PATH = System.getenv("PATH");
     Map<String, String> commands = new HashMap<String, String>();
+
     for (String dir : PATH.split(":")) {
+
       File dirFile = new File(dir);
       File[] children = dirFile.listFiles();
-      if (children == null)
+
+      if (children == null) {
         continue;
+      }
+
       for (File file : dirFile.listFiles()) {
-        if (Files.isExecutable(file.toPath()))
+        if (Files.isExecutable(file.toPath())) {
           commands.put(file.getName(), file.getAbsolutePath());
+        }
       }
     }
 
     while (true) {
+
       System.out.print("$ ");
+
       String input = scanner.nextLine();
-      String[] words = input.split(" ");
+      if (input.isEmpty()) {
+        continue;
+      }
+      String[] words = tokenize(input);
       String cmd = words[0];
-      if (cmd.equals("exit"))
+
+      if (cmd.equals("exit")) {
         System.exit(0);
-      else if (cmd.equals("echo"))
+      } else if (cmd.equals("echo")) {
         System.out.println(input.substring(5));
-      else if (cmd.equals("pwd"))
+      } else if (cmd.equals("pwd")) {
         System.out.println(cwd);
-      else if (cmd.equals("cd")) {
+      } else if (cmd.equals("cd")) {
         String target;
 
         if (words.length < 2) {
@@ -75,13 +113,16 @@ public class Main {
         }
 
       } else if (cmd.equals("type")) {
+
         String subcmd = words[1];
-        if (builtins.contains(subcmd))
+
+        if (builtins.contains(subcmd)) {
           System.out.println(subcmd + " is a shell builtin");
-        else if (commands.containsKey(subcmd))
+        } else if (commands.containsKey(subcmd)) {
           System.out.println(subcmd + " is " + commands.get(subcmd));
-        else
+        } else {
           System.out.println(subcmd + ": not found");
+        }
       } else if (commands.containsKey(cmd)) {
         ProcessBuilder processBuilder = new ProcessBuilder(words);
         Process process = processBuilder.start();
