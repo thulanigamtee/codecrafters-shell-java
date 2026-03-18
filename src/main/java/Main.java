@@ -48,6 +48,36 @@ public class Main {
         continue;
       }
 
+      if (!inSingleQuote && !inDoubleQuote) {
+
+        if (c == '>') {
+          if (i + 1 < input.length() && input.charAt(i + 1) == '>') {
+            if (current.length() > 0) {
+              tokens.add(current.toString());
+              current.setLength(0);
+            }
+            tokens.add(">>");
+          } else {
+            if (current.length() > 0) {
+              tokens.add(current.toString());
+              current.setLength(0);
+            }
+            tokens.add(">");
+          }
+          continue;
+        }
+
+        if (c == '<') {
+          if (current.length() > 0) {
+            tokens.add(current.toString());
+            current.setLength(0);
+          }
+          tokens.add("<");
+          continue;
+        }
+
+      }
+
       if (Character.isWhitespace(c) && !inSingleQuote && !inDoubleQuote) {
         if (current.length() > 0) {
           tokens.add(current.toString());
