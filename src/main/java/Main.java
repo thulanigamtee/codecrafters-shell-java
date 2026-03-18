@@ -1,5 +1,7 @@
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.util.*;
@@ -100,6 +102,12 @@ public class Main {
 
   }
 
+  private static void writeToFile(String file, String text, boolean append) throws IOException {
+    FileWriter fw = new FileWriter(file, append);
+    fw.write(text);
+    fw.close();
+  }
+
   public static void main(String[] args) throws Exception {
 
     Scanner scanner = new Scanner(System.in);
@@ -135,6 +143,37 @@ public class Main {
       }
       String[] words = tokenize(input);
       String cmd = words[0];
+
+      String stdoutFile = null;
+      String stdinFile = null;
+      boolean append = false;
+      List<String> cmdWords = new ArrayList<>();
+
+      for (int i = 0; i < words.length; i++) {
+        switch (words[i]) {
+          case ">":
+            stdoutFile = words[++i];
+            append = false;
+            break;
+
+          case ">>":
+            stdoutFile = words[++i];
+            append = true;
+            break;
+
+          case "<":
+            stdinFile = words[++i];
+            break;
+
+          default:
+            cmdWords.add(words[i]);
+        }
+      }
+
+      words = cmdWords.toArray(new String[0]);
+      if (words.length == 0) {
+        continue;
+      }
 
       if (cmd.equals("exit")) {
         System.exit(0);
