@@ -17,7 +17,10 @@ public class Main {
 
       if (c == '\'') {
         inSingleQuote = !inSingleQuote;
-      } else if (Character.isWhitespace(c) && !inSingleQuote) {
+        continue;
+      }
+
+      if (Character.isWhitespace(c) && !inSingleQuote) {
         if (current.length() > 0) {
           tokens.add(current.toString());
           current.setLength(0);
@@ -74,7 +77,12 @@ public class Main {
       if (cmd.equals("exit")) {
         System.exit(0);
       } else if (cmd.equals("echo")) {
-        System.out.println(input.substring(5));
+        for (int i = 1; i < words.length; i++) {
+          System.out.print(words[i]);
+          if (i < words.length - 1)
+            System.out.print(" ");
+        }
+        System.out.println();
       } else if (cmd.equals("pwd")) {
         System.out.println(cwd);
       } else if (cmd.equals("cd")) {
