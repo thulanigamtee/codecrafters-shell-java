@@ -4,6 +4,60 @@ import java.util.*;
 
 public class Main {
 
+  private static String completeBuiltin(String buffer) {
+    if ("echo".startsWith(buffer))
+      return "echo ";
+    if ("exit".startsWith(buffer))
+      return "exit ";
+    return null;
+  }
+
+  private static String readCommandLine() throws IOException {
+    StringBuilder buffer = new StringBuilder();
+
+    while (true) {
+      int b = System.in.read();
+      if (b == -1)
+        return null;
+
+      char c = (char) b;
+
+      if (c == '\n') {
+        System.out.print("\n");
+        System.out.flush();
+        return buffer.toString();
+      }
+
+      if (c == '\r')
+        continue;
+
+      if (c == '\t') {
+        String completion = completeBuiltin(buffer.toString());
+        if (completion != null) {
+          String suffix = completion.substring(buffer.length());
+          buffer.setLength(0);
+          buffer.append(completion);
+          System.out.print(suffix);
+          System.out.flush();
+        }
+        continue;
+      }
+
+      if (c == 127 || c == '\b') {
+        if (buffer.length() > 0) {
+          buffer.setLength(buffer.length() - 1);
+          System.out.print("\b \b");
+          System.out.flush();
+        }
+        continue;
+      }
+
+      buffer.append(c);
+      System.out.print(c);
+      System.out.flush();
+    }
+  }
+
   private static String[] tokenize(String input) {
     List<String> tokens = new ArrayList<>();
     StringBuilder current = new StringBuilder();
@@ -153,7 +207,6 @@ public class Main {
 
   public static void main(String[] args) throws Exception {
 
-    Scanner scanner = new Scanner(System.in);
     String cwd = System.getProperty("user.dir");
 
     Set<String> builtins = new HashSet<>(Arrays.asList("exit", "echo", "pwd", "cd", "type"));
@@ -176,7 +229,10 @@ public class Main {
     while (true) {
 
       System.out.print("$ ");
-      String input = scanner.nextLine();
+      System.out.flush();
+      String input = readCommandLine();
+      if (input == null)
+        break;
 
       if (input.trim().isEmpty())
         continue;
