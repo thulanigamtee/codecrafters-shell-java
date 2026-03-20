@@ -33,15 +33,27 @@ public class Main {
     }
   }
 
-  private static String completeBuiltin(String buffer) {
+  private static String completeCommand(String buffer, Map<String, String> commands) {
+    if (buffer.indexOf(' ') != -1)
+      return null;
+
     if ("echo".startsWith(buffer))
       return "echo ";
     if ("exit".startsWith(buffer))
       return "exit ";
+
+    List<String> matches = new ArrayList<>();
+    for (String name : commands.keySet()) {
+      if (name.startsWith(buffer))
+        matches.add(name);
+    }
+    if (matches.size() == 1)
+      return matches.get(0) + " ";
+
     return null;
   }
 
-  private static String readCommandLine() throws IOException {
+  private static String readCommandLine(Map<String, String> commands) throws IOException {
     StringBuilder buffer = new StringBuilder();
 
     while (true) {
@@ -61,7 +73,7 @@ public class Main {
         continue;
 
       if (c == '\t') {
-        String completion = completeBuiltin(buffer.toString());
+        String completion = completeCommand(buffer.toString(), commands);
         if (completion != null) {
           String suffix = completion.substring(buffer.length());
           buffer.setLength(0);
@@ -263,7 +275,7 @@ public class Main {
 
       System.out.print("$ ");
       System.out.flush();
-      String input = readCommandLine();
+      String input = readCommandLine(commands);
       if (input == null)
         break;
 
