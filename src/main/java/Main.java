@@ -130,6 +130,13 @@ public class Main {
     fw.close();
   }
 
+  private static void prepareRedirectFile(String path, boolean append) throws IOException {
+    if (path == null)
+      return;
+    FileWriter fw = new FileWriter(path, append);
+    fw.close();
+  }
+
   private static void writeStdout(String text, String stdoutFile, boolean appendStdout) throws IOException {
     if (stdoutFile == null)
       System.out.print(text);
@@ -211,6 +218,9 @@ public class Main {
       tokens = cmdWords.toArray(new String[0]);
       if (tokens.length == 0)
         continue;
+
+      prepareRedirectFile(stdoutFile, appendStdout);
+      prepareRedirectFile(stderrFile, appendStderr);
 
       String cmd = tokens[0];
 
