@@ -37,6 +37,16 @@ public class Main {
 
       if (!inSingle && !inDouble) {
 
+        if (c == '2' && i + 2 < input.length() && input.charAt(i + 1) == '>' && input.charAt(i + 2) == '>') {
+          if (current.length() > 0) {
+            tokens.add(current.toString());
+            current.setLength(0);
+          }
+          tokens.add("2>>");
+          i += 2;
+          continue;
+        }
+
         if (c == '2' && i + 1 < input.length() && input.charAt(i + 1) == '>') {
           if (current.length() > 0) {
             tokens.add(current.toString());
@@ -47,12 +57,32 @@ public class Main {
           continue;
         }
 
+        if (c == '1' && i + 2 < input.length() && input.charAt(i + 1) == '>' && input.charAt(i + 2) == '>') {
+          if (current.length() > 0) {
+            tokens.add(current.toString());
+            current.setLength(0);
+          }
+          tokens.add("1>>");
+          i += 2;
+          continue;
+        }
+
         if (c == '1' && i + 1 < input.length() && input.charAt(i + 1) == '>') {
           if (current.length() > 0) {
             tokens.add(current.toString());
             current.setLength(0);
           }
           tokens.add("1>");
+          i++;
+          continue;
+        }
+
+        if (c == '>' && i + 1 < input.length() && input.charAt(i + 1) == '>') {
+          if (current.length() > 0) {
+            tokens.add(current.toString());
+            current.setLength(0);
+          }
+          tokens.add(">>");
           i++;
           continue;
         }
@@ -94,10 +124,24 @@ public class Main {
     return tokens.toArray(new String[0]);
   }
 
-  private static void writeOutputToFile(String path, String text) throws IOException {
-    FileWriter fw = new FileWriter(path, false); // overwrite
+  private static void writeOutputToFile(String path, String text, boolean append) throws IOException {
+    FileWriter fw = new FileWriter(path, append);
     fw.write(text);
     fw.close();
+  }
+
+  private static void writeStdout(String text, String stdoutFile, boolean appendStdout) throws IOException {
+    if (stdoutFile == null)
+      System.out.print(text);
+    else
+      writeOutputToFile(stdoutFile, text, appendStdout);
+  }
+
+  private static void writeStderr(String text, String stderrFile, boolean appendStderr) throws IOException {
+    if (stderrFile == null)
+      System.err.print(text);
+    else
+      writeOutputToFile(stderrFile, text, appendStderr);
   }
 
   public static void main(String[] args) throws Exception {
@@ -136,6 +180,8 @@ public class Main {
 
       String stdoutFile = null;
       String stderrFile = null;
+      boolean appendStdout = false;
+      boolean appendStderr = false;
       List<String> cmdWords = new ArrayList<>();
 
       for (int i = 0; i < tokens.length; i++) {
@@ -143,9 +189,19 @@ public class Main {
 
         if (t.equals(">") || t.equals("1>")) {
           stdoutFile = tokens[i + 1];
+          appendStdout = false;
+          i++;
+        } else if (t.equals(">>") || t.equals("1>>")) {
+          stdoutFile = tokens[i + 1];
+          appendStdout = true;
           i++;
         } else if (t.equals("2>")) {
           stderrFile = tokens[i + 1];
+          appendStderr = false;
+          i++;
+        } else if (t.equals("2>>")) {
+          stderrFile = tokens[i + 1];
+          appendStderr = true;
           i++;
         } else {
           cmdWords.add(t);
@@ -170,19 +226,13 @@ public class Main {
         }
         out.append("\n");
 
-        if (stdoutFile == null)
-          System.out.print(out.toString());
-        else
-          writeOutputToFile(stdoutFile, out.toString());
+        writeStdout(out.toString(), stdoutFile, appendStdout);
       }
 
       else if (cmd.equals("pwd")) {
         String out = cwd + "\n";
 
-        if (stdoutFile == null)
-          System.out.print(out);
-        else
-          writeOutputToFile(stdoutFile, out);
+        writeStdout(out, stdoutFile, appendStdout);
       }
 
       else if (cmd.equals("cd")) {
@@ -203,7 +253,7 @@ public class Main {
         if (canon.exists() && canon.isDirectory())
           cwd = canon.getAbsolutePath();
         else
-          System.out.println("cd: " + target + ": No such file or directory");
+          writeStderr("cd: " + target + ": No such file or directory\n", stderrFile, appendStderr);
       }
 
       else if (cmd.equals("type")) {
@@ -217,10 +267,7 @@ public class Main {
         else
           out = name + ": not found\n";
 
-        if (stdoutFile == null)
-          System.out.print(out);
-        else
-          writeOutputToFile(stdoutFile, out);
+        writeStdout(out, stdoutFile, appendStdout);
       }
 
       else if (commands.containsKey(cmd)) {
@@ -229,15 +276,20 @@ public class Main {
         pb.directory(new File(cwd));
 
         if (stdoutFile != null) {
-          pb.redirectOutput(new File(stdoutFile));
+          if (appendStdout)
+            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(stdoutFile)));
+          else
+            pb.redirectOutput(new File(stdoutFile));
         }
 
-        // pb.redirectError(ProcessBuilder.Redirect.INHERIT);
 
         if (stderrFile != null) {
-          pb.redirectError(new File(stderrFile)); // send stderr to file
+          if (appendStderr)
+            pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(stderrFile)));
+          else
+            pb.redirectError(new File(stderrFile));
         } else {
-          pb.redirectError(ProcessBuilder.Redirect.INHERIT); // normal terminal
+          pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         }
 
         Process p = pb.start();
@@ -254,7 +306,7 @@ public class Main {
       }
 
       else {
-        System.out.println(cmd + ": command not found");
+        writeStderr(cmd + ": command not found\n", stderrFile, appendStderr);
       }
     }
   }
