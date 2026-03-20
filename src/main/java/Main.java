@@ -3,6 +3,35 @@ import java.nio.file.Files;
 import java.util.*;
 
 public class Main {
+  private static String originalSttyConfig = null;
+
+  private static String runShellCommand(String command) throws IOException, InterruptedException {
+    Process p = new ProcessBuilder("sh", "-c", command).start();
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    InputStream is = p.getInputStream();
+    int b;
+    while ((b = is.read()) != -1) {
+      out.write(b);
+    }
+    p.waitFor();
+    return out.toString().trim();
+  }
+
+  private static void enableRawMode() {
+    try {
+      originalSttyConfig = runShellCommand("stty -g </dev/tty");
+      runShellCommand("stty -icanon -echo min 1 time 0 </dev/tty");
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        try {
+          if (originalSttyConfig != null && !originalSttyConfig.isEmpty()) {
+            new ProcessBuilder("sh", "-c", "stty " + originalSttyConfig + " </dev/tty").start().waitFor();
+          }
+        } catch (Exception ignored) {
+        }
+      }));
+    } catch (Exception ignored) {
+    }
+  }
 
   private static String completeBuiltin(String buffer) {
     if ("echo".startsWith(buffer))
@@ -206,6 +235,7 @@ public class Main {
   }
 
   public static void main(String[] args) throws Exception {
+    enableRawMode();
 
     String cwd = System.getProperty("user.dir");
 
