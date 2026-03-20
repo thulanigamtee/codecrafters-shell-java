@@ -33,28 +33,37 @@ public class Main {
     }
   }
 
-  private static String completeCommand(String buffer, Map<String, String> commands) {
+  private static List<String> getCommandMatches(String buffer, Map<String, String> commands) {
+    List<String> matches = new ArrayList<>();
+
     if (buffer.indexOf(' ') != -1)
-      return null;
+      return matches;
 
     if ("echo".startsWith(buffer))
-      return "echo ";
+      matches.add("echo");
     if ("exit".startsWith(buffer))
-      return "exit ";
+      matches.add("exit");
 
-    List<String> matches = new ArrayList<>();
     for (String name : commands.keySet()) {
       if (name.startsWith(buffer))
         matches.add(name);
     }
-    if (matches.size() == 1)
-      return matches.get(0) + " ";
 
-    return null;
+    Collections.sort(matches);
+    List<String> unique = new ArrayList<>();
+    String prev = null;
+    for (String m : matches) {
+      if (!m.equals(prev))
+        unique.add(m);
+      prev = m;
+    }
+    return unique;
   }
 
   private static String readCommandLine(Map<String, String> commands) throws IOException {
     StringBuilder buffer = new StringBuilder();
+    boolean sawTabOnCurrentBuffer = false;
+    String tabBufferSnapshot = "";
 
     while (true) {
       int b = System.in.read();
@@ -73,19 +82,41 @@ public class Main {
         continue;
 
       if (c == '\t') {
-        String completion = completeCommand(buffer.toString(), commands);
-        if (completion != null) {
+        String current = buffer.toString();
+        List<String> matches = getCommandMatches(current, commands);
+        if (matches.size() == 1) {
+          String completion = matches.get(0) + " ";
           String suffix = completion.substring(buffer.length());
           buffer.setLength(0);
           buffer.append(completion);
           System.out.print(suffix);
           System.out.flush();
+          sawTabOnCurrentBuffer = false;
+          tabBufferSnapshot = "";
+        } else if (matches.size() > 1) {
+          if (sawTabOnCurrentBuffer && tabBufferSnapshot.equals(current)) {
+            String listing = String.join("  ", matches);
+            System.out.print("\n" + listing + "\n$ " + current);
+            System.out.flush();
+            sawTabOnCurrentBuffer = false;
+            tabBufferSnapshot = "";
+          } else {
+            System.out.print('\u0007');
+            System.out.flush();
+            sawTabOnCurrentBuffer = true;
+            tabBufferSnapshot = current;
+          }
         } else {
           System.out.print('\u0007');
           System.out.flush();
+          sawTabOnCurrentBuffer = false;
+          tabBufferSnapshot = "";
         }
         continue;
       }
+
+      sawTabOnCurrentBuffer = false;
+      tabBufferSnapshot = "";
 
       if (c == 127 || c == '\b') {
         if (buffer.length() > 0) {
