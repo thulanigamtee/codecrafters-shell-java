@@ -79,6 +79,27 @@ public class Main {
     return prefix;
   }
 
+  private static List<String> getFilenameMatches(String currentBuffer, String cwd) {
+    List<String> matches = new ArrayList<>();
+    int lastSpace = currentBuffer.lastIndexOf(' ');
+    if (lastSpace == -1)
+      return matches;
+
+    String prefix = currentBuffer.substring(lastSpace + 1);
+    File dir = new File(cwd);
+    File[] files = dir.listFiles();
+    if (files == null)
+      return matches;
+
+    for (File f : files) {
+      String name = f.getName();
+      if (name.startsWith(prefix))
+        matches.add(name);
+    }
+    Collections.sort(matches);
+    return matches;
+  }
+
   private static void redrawPromptLine(String currentText, String previousText) {
     System.out.print("\r$ " + currentText);
     int extra = previousText.length() - currentText.length();
@@ -89,7 +110,8 @@ public class Main {
     System.out.flush();
   }
 
-  private static String readCommandLine(Map<String, String> commands, List<String> historyEntries) throws IOException {
+  private static String readCommandLine(Map<String, String> commands, List<String> historyEntries, String cwd)
+      throws IOException {
     StringBuilder buffer = new StringBuilder();
     boolean sawTabOnCurrentBuffer = false;
     String tabBufferSnapshot = "";
@@ -149,44 +171,65 @@ public class Main {
 
       if (c == '\t') {
         String current = buffer.toString();
-        List<String> matches = getCommandMatches(current, commands);
-        if (matches.size() == 1) {
-          String completion = matches.get(0) + " ";
-          String suffix = completion.substring(buffer.length());
-          buffer.setLength(0);
-          buffer.append(completion);
-          System.out.print(suffix);
-          System.out.flush();
-          sawTabOnCurrentBuffer = false;
-          tabBufferSnapshot = "";
-        } else if (matches.size() > 1) {
-          String lcp = longestCommonPrefix(matches);
-          if (lcp.length() > current.length()) {
-            String suffix = lcp.substring(current.length());
+        if (current.indexOf(' ') == -1) {
+          List<String> matches = getCommandMatches(current, commands);
+          if (matches.size() == 1) {
+            String completion = matches.get(0) + " ";
+            String suffix = completion.substring(buffer.length());
             buffer.append(suffix);
             System.out.print(suffix);
             System.out.flush();
             sawTabOnCurrentBuffer = false;
             tabBufferSnapshot = "";
           } else {
-            if (sawTabOnCurrentBuffer && tabBufferSnapshot.equals(current)) {
-              String listing = String.join("  ", matches);
-              System.out.print("\n" + listing + "\n$ " + current);
-              System.out.flush();
-              sawTabOnCurrentBuffer = false;
-              tabBufferSnapshot = "";
+            if (matches.size() > 1) {
+              String lcp = longestCommonPrefix(matches);
+              if (lcp.length() > current.length()) {
+                String suffix = lcp.substring(current.length());
+                buffer.append(suffix);
+                System.out.print(suffix);
+                System.out.flush();
+                sawTabOnCurrentBuffer = false;
+                tabBufferSnapshot = "";
+              } else {
+                if (sawTabOnCurrentBuffer && tabBufferSnapshot.equals(current)) {
+                  String listing = String.join("  ", matches);
+                  System.out.print("\n" + listing + "\n$ " + current);
+                  System.out.flush();
+                  sawTabOnCurrentBuffer = false;
+                  tabBufferSnapshot = "";
+                } else {
+                  System.out.print('\u0007');
+                  System.out.flush();
+                  sawTabOnCurrentBuffer = true;
+                  tabBufferSnapshot = current;
+                }
+              }
             } else {
               System.out.print('\u0007');
               System.out.flush();
-              sawTabOnCurrentBuffer = true;
-              tabBufferSnapshot = current;
+              sawTabOnCurrentBuffer = false;
+              tabBufferSnapshot = "";
             }
           }
         } else {
-          System.out.print('\u0007');
-          System.out.flush();
-          sawTabOnCurrentBuffer = false;
-          tabBufferSnapshot = "";
+          List<String> fileMatches = getFilenameMatches(current, cwd);
+          if (fileMatches.size() == 1) {
+            int lastSpace = current.lastIndexOf(' ');
+            String prefix = current.substring(lastSpace + 1);
+            String completion = fileMatches.get(0) + " ";
+            String suffix = completion.substring(prefix.length());
+            buffer.append(suffix);
+            System.out.print(suffix);
+            System.out.flush();
+            sawTabOnCurrentBuffer = false;
+            tabBufferSnapshot = "";
+          } else {
+            System.out.print('\u0007');
+            System.out.flush();
+            sawTabOnCurrentBuffer = false;
+            tabBufferSnapshot = "";
+          }
         }
         continue;
       }
@@ -541,7 +584,7 @@ public class Main {
 
       System.out.print("$ ");
       System.out.flush();
-      String input = readCommandLine(commands, historyEntries);
+      String input = readCommandLine(commands, historyEntries, cwd);
       if (input == null)
         break;
 
@@ -671,11 +714,12 @@ public class Main {
 
       if (cmd.equals("exit")) {
         if (histFile != null && !histFile.isEmpty()) {
-          try (BufferedWriter writer = new BufferedWriter(new FileWriter(histFile, false))) {
-            for (String entry : historyEntries) {
-              writer.write(entry);
+          try (BufferedWriter writer = new BufferedWriter(new FileWriter(histFile, true))) {
+            for (int i = historyAppendCursor[0]; i < historyEntries.size(); i++) {
+              writer.write(historyEntries.get(i));
               writer.newLine();
             }
+            historyAppendCursor[0] = historyEntries.size();
           } catch (IOException ignored) {
           }
         }
