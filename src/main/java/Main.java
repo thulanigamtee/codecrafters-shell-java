@@ -669,8 +669,18 @@ public class Main {
 
       String cmd = tokens[0];
 
-      if (cmd.equals("exit"))
+      if (cmd.equals("exit")) {
+        if (histFile != null && !histFile.isEmpty()) {
+          try (BufferedWriter writer = new BufferedWriter(new FileWriter(histFile, false))) {
+            for (String entry : historyEntries) {
+              writer.write(entry);
+              writer.newLine();
+            }
+          } catch (IOException ignored) {
+          }
+        }
         System.exit(0);
+      }
 
       else if (cmd.equals("echo")) {
         StringBuilder out = new StringBuilder();
