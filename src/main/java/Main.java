@@ -60,6 +60,24 @@ public class Main {
     return unique;
   }
 
+  private static String longestCommonPrefix(List<String> values) {
+    if (values.isEmpty())
+      return "";
+
+    String prefix = values.get(0);
+    for (int i = 1; i < values.size(); i++) {
+      String s = values.get(i);
+      int j = 0;
+      int limit = Math.min(prefix.length(), s.length());
+      while (j < limit && prefix.charAt(j) == s.charAt(j))
+        j++;
+      prefix = prefix.substring(0, j);
+      if (prefix.isEmpty())
+        break;
+    }
+    return prefix;
+  }
+
   private static String readCommandLine(Map<String, String> commands) throws IOException {
     StringBuilder buffer = new StringBuilder();
     boolean sawTabOnCurrentBuffer = false;
@@ -94,17 +112,27 @@ public class Main {
           sawTabOnCurrentBuffer = false;
           tabBufferSnapshot = "";
         } else if (matches.size() > 1) {
-          if (sawTabOnCurrentBuffer && tabBufferSnapshot.equals(current)) {
-            String listing = String.join("  ", matches);
-            System.out.print("\n" + listing + "\n$ " + current);
+          String lcp = longestCommonPrefix(matches);
+          if (lcp.length() > current.length()) {
+            String suffix = lcp.substring(current.length());
+            buffer.append(suffix);
+            System.out.print(suffix);
             System.out.flush();
             sawTabOnCurrentBuffer = false;
             tabBufferSnapshot = "";
           } else {
-            System.out.print('\u0007');
-            System.out.flush();
-            sawTabOnCurrentBuffer = true;
-            tabBufferSnapshot = current;
+            if (sawTabOnCurrentBuffer && tabBufferSnapshot.equals(current)) {
+              String listing = String.join("  ", matches);
+              System.out.print("\n" + listing + "\n$ " + current);
+              System.out.flush();
+              sawTabOnCurrentBuffer = false;
+              tabBufferSnapshot = "";
+            } else {
+              System.out.print('\u0007');
+              System.out.flush();
+              sawTabOnCurrentBuffer = true;
+              tabBufferSnapshot = current;
+            }
           }
         } else {
           System.out.print('\u0007');
