@@ -508,6 +508,19 @@ public class Main {
     Set<String> builtins = new HashSet<>(Arrays.asList("exit", "echo", "pwd", "cd", "type", "history"));
     List<String> historyEntries = new ArrayList<>();
     int[] historyAppendCursor = new int[] { 0 };
+    String histFile = System.getenv("HISTFILE");
+
+    if (histFile != null && !histFile.isEmpty()) {
+      try (BufferedReader reader = new BufferedReader(new FileReader(histFile))) {
+        String line;
+        while ((line = reader.readLine()) != null) {
+          if (!line.isEmpty())
+            historyEntries.add(line);
+        }
+      } catch (IOException ignored) {
+      }
+      historyAppendCursor[0] = historyEntries.size();
+    }
 
     Map<String, String> commands = new HashMap<>();
     String PATH = System.getenv("PATH");
