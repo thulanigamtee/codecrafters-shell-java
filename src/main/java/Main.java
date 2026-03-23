@@ -712,6 +712,18 @@ public class Main {
       }
 
       else if (cmd.equals("history")) {
+        if (tokens.length >= 3 && tokens[1].equals("-r")) {
+          try (BufferedReader reader = new BufferedReader(new FileReader(tokens[2]))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+              if (!line.isEmpty())
+                historyEntries.add(line);
+            }
+          } catch (IOException ignored) {
+          }
+          continue;
+        }
+
         StringBuilder out = new StringBuilder();
         int start = 0;
         if (tokens.length >= 2) {
