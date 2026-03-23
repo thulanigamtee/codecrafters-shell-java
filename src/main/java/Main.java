@@ -79,10 +79,21 @@ public class Main {
     return prefix;
   }
 
-  private static String readCommandLine(Map<String, String> commands) throws IOException {
+  private static void redrawPromptLine(String currentText, String previousText) {
+    System.out.print("\r$ " + currentText);
+    int extra = previousText.length() - currentText.length();
+    for (int i = 0; i < extra; i++)
+      System.out.print(" ");
+    for (int i = 0; i < extra; i++)
+      System.out.print("\b");
+    System.out.flush();
+  }
+
+  private static String readCommandLine(Map<String, String> commands, List<String> historyEntries) throws IOException {
     StringBuilder buffer = new StringBuilder();
     boolean sawTabOnCurrentBuffer = false;
     String tabBufferSnapshot = "";
+    int historyCursor = historyEntries.size();
 
     while (true) {
       int b = System.in.read();
@@ -99,6 +110,25 @@ public class Main {
 
       if (c == '\r')
         continue;
+
+      if (c == 27) { // ESC
+        int b2 = System.in.read();
+        int b3 = System.in.read();
+        if (b2 == '[' && b3 == 'A') { // Up arrow
+          if (!historyEntries.isEmpty() && historyCursor > 0) {
+            String old = buffer.toString();
+            historyCursor--;
+            String recalled = historyEntries.get(historyCursor);
+            buffer.setLength(0);
+            buffer.append(recalled);
+            redrawPromptLine(buffer.toString(), old);
+          }
+          sawTabOnCurrentBuffer = false;
+          tabBufferSnapshot = "";
+          continue;
+        }
+        continue;
+      }
 
       if (c == '\t') {
         String current = buffer.toString();
@@ -480,7 +510,7 @@ public class Main {
 
       System.out.print("$ ");
       System.out.flush();
-      String input = readCommandLine(commands);
+      String input = readCommandLine(commands, historyEntries);
       if (input == null)
         break;
 
