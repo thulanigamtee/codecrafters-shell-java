@@ -723,6 +723,16 @@ public class Main {
           }
           continue;
         }
+        if (tokens.length >= 3 && tokens[1].equals("-w")) {
+          try (BufferedWriter writer = new BufferedWriter(new FileWriter(tokens[2], false))) {
+            for (String entry : historyEntries) {
+              writer.write(entry);
+              writer.newLine();
+            }
+          } catch (IOException ignored) {
+          }
+          continue;
+        }
 
         StringBuilder out = new StringBuilder();
         int start = 0;
