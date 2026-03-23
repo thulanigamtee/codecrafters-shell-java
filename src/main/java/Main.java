@@ -1,6 +1,7 @@
 import java.io.*;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 
 public class Main {
   private static String originalSttyConfig = null;
@@ -252,6 +253,15 @@ public class Main {
           tokens.add(">");
           continue;
         }
+
+        if (c == '|') {
+          if (current.length() > 0) {
+            tokens.add(current.toString());
+            current.setLength(0);
+          }
+          tokens.add("|");
+          continue;
+        }
       }
 
       if (c == '\'' && !inDouble) {
@@ -308,6 +318,60 @@ public class Main {
       writeOutputToFile(stderrFile, text, appendStderr);
   }
 
+  private static void executeTwoCommandPipeline(String[] leftCmd, String[] rightCmd, String cwd) throws Exception {
+    ProcessBuilder leftBuilder = new ProcessBuilder(leftCmd);
+    leftBuilder.directory(new File(cwd));
+    leftBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+    ProcessBuilder rightBuilder = new ProcessBuilder(rightCmd);
+    rightBuilder.directory(new File(cwd));
+    rightBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+    Process leftProcess = leftBuilder.start();
+    Process rightProcess = rightBuilder.start();
+
+    Thread pipeThread = new Thread(() -> {
+      try (InputStream leftOut = leftProcess.getInputStream();
+          OutputStream rightIn = rightProcess.getOutputStream()) {
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = leftOut.read(buf)) != -1) {
+          rightIn.write(buf, 0, n);
+          rightIn.flush();
+        }
+      } catch (IOException ignored) {
+      }
+    });
+
+    Thread outputThread = new Thread(() -> {
+      try (InputStream rightOut = rightProcess.getInputStream()) {
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = rightOut.read(buf)) != -1) {
+          System.out.write(buf, 0, n);
+          System.out.flush();
+        }
+      } catch (IOException ignored) {
+      }
+    });
+
+    pipeThread.start();
+    outputThread.start();
+
+    rightProcess.waitFor();
+    if (leftProcess.isAlive()) {
+      leftProcess.destroy();
+      leftProcess.waitFor(1, TimeUnit.SECONDS);
+      if (leftProcess.isAlive())
+        leftProcess.destroyForcibly();
+    } else {
+      leftProcess.waitFor();
+    }
+
+    pipeThread.join();
+    outputThread.join();
+  }
+
   public static void main(String[] args) throws Exception {
     enableRawMode();
 
@@ -344,6 +408,37 @@ public class Main {
       String[] tokens = tokenize(input);
       if (tokens.length == 0)
         continue;
+
+      int pipeIndex = -1;
+      for (int i = 0; i < tokens.length; i++) {
+        if (tokens[i].equals("|")) {
+          pipeIndex = i;
+          break;
+        }
+      }
+
+      if (pipeIndex != -1) {
+        if (pipeIndex == 0 || pipeIndex == tokens.length - 1) {
+          writeStderr("invalid pipeline\n", null, false);
+          continue;
+        }
+
+        String[] leftCmd = Arrays.copyOfRange(tokens, 0, pipeIndex);
+        String[] rightCmd = Arrays.copyOfRange(tokens, pipeIndex + 1, tokens.length);
+
+        if (!commands.containsKey(leftCmd[0])) {
+          writeStderr(leftCmd[0] + ": command not found\n", null, false);
+          continue;
+        }
+
+        if (!commands.containsKey(rightCmd[0])) {
+          writeStderr(rightCmd[0] + ": command not found\n", null, false);
+          continue;
+        }
+
+        executeTwoCommandPipeline(leftCmd, rightCmd, cwd);
+        continue;
+      }
 
       String stdoutFile = null;
       String stderrFile = null;
