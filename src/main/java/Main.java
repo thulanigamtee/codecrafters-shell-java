@@ -347,7 +347,6 @@ public class Main {
       return name + ": not found\n";
     }
 
-    // In a pipeline, "cd" and "exit" should not mutate shell state.
     return "";
   }
 
@@ -459,7 +458,8 @@ public class Main {
 
     String cwd = System.getProperty("user.dir");
 
-    Set<String> builtins = new HashSet<>(Arrays.asList("exit", "echo", "pwd", "cd", "type"));
+    Set<String> builtins = new HashSet<>(Arrays.asList("exit", "echo", "pwd", "cd", "type", "history"));
+    List<String> historyEntries = new ArrayList<>();
 
     Map<String, String> commands = new HashMap<>();
     String PATH = System.getenv("PATH");
@@ -486,6 +486,7 @@ public class Main {
 
       if (input.trim().isEmpty())
         continue;
+      historyEntries.add(input);
 
       String[] tokens = tokenize(input);
       if (tokens.length == 0)
@@ -661,6 +662,14 @@ public class Main {
           out = name + ": not found\n";
 
         writeStdout(out, stdoutFile, appendStdout);
+      }
+
+      else if (cmd.equals("history")) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < historyEntries.size(); i++) {
+          out.append(String.format("%5d  %s%n", i + 1, historyEntries.get(i)));
+        }
+        writeStdout(out.toString(), stdoutFile, appendStdout);
       }
 
       else if (commands.containsKey(cmd)) {
