@@ -318,6 +318,79 @@ public class Main {
       writeOutputToFile(stderrFile, text, appendStderr);
   }
 
+  private static String runBuiltinAndCapture(String[] tokens, Set<String> builtins, Map<String, String> commands, String cwd)
+      throws IOException {
+    String cmd = tokens[0];
+
+    if (cmd.equals("echo")) {
+      StringBuilder out = new StringBuilder();
+      for (int i = 1; i < tokens.length; i++) {
+        out.append(tokens[i]);
+        if (i < tokens.length - 1)
+          out.append(" ");
+      }
+      out.append("\n");
+      return out.toString();
+    }
+
+    if (cmd.equals("pwd"))
+      return cwd + "\n";
+
+    if (cmd.equals("type")) {
+      if (tokens.length < 2)
+        return "";
+      String name = tokens[1];
+      if (builtins.contains(name))
+        return name + " is a shell builtin\n";
+      if (commands.containsKey(name))
+        return name + " is " + commands.get(name) + "\n";
+      return name + ": not found\n";
+    }
+
+    // In a pipeline, "cd" and "exit" should not mutate shell state.
+    return "";
+  }
+
+  private static byte[] runExternalAndCapture(String[] tokens, String cwd) throws Exception {
+    ProcessBuilder pb = new ProcessBuilder(tokens);
+    pb.directory(new File(cwd));
+    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+    Process p = pb.start();
+
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    try (InputStream is = p.getInputStream()) {
+      byte[] buf = new byte[8192];
+      int n;
+      while ((n = is.read(buf)) != -1)
+        out.write(buf, 0, n);
+    }
+    p.waitFor();
+    return out.toByteArray();
+  }
+
+  private static void runExternalWithInput(String[] tokens, String cwd, byte[] input) throws Exception {
+    ProcessBuilder pb = new ProcessBuilder(tokens);
+    pb.directory(new File(cwd));
+    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+    Process p = pb.start();
+
+    try (OutputStream os = p.getOutputStream()) {
+      os.write(input);
+      os.flush();
+    } catch (IOException ignored) {
+    }
+
+    try (InputStream is = p.getInputStream()) {
+      byte[] buf = new byte[8192];
+      int n;
+      while ((n = is.read(buf)) != -1) {
+        System.out.write(buf, 0, n);
+        System.out.flush();
+      }
+    }
+    p.waitFor();
+  }
+
   private static void executeTwoCommandPipeline(String[] leftCmd, String[] rightCmd, String cwd) throws Exception {
     ProcessBuilder leftBuilder = new ProcessBuilder(leftCmd);
     leftBuilder.directory(new File(cwd));
@@ -426,17 +499,37 @@ public class Main {
         String[] leftCmd = Arrays.copyOfRange(tokens, 0, pipeIndex);
         String[] rightCmd = Arrays.copyOfRange(tokens, pipeIndex + 1, tokens.length);
 
-        if (!commands.containsKey(leftCmd[0])) {
+        boolean leftIsBuiltin = builtins.contains(leftCmd[0]);
+        boolean rightIsBuiltin = builtins.contains(rightCmd[0]);
+
+        if (!leftIsBuiltin && !commands.containsKey(leftCmd[0])) {
           writeStderr(leftCmd[0] + ": command not found\n", null, false);
           continue;
         }
 
-        if (!commands.containsKey(rightCmd[0])) {
+        if (!rightIsBuiltin && !commands.containsKey(rightCmd[0])) {
           writeStderr(rightCmd[0] + ": command not found\n", null, false);
           continue;
         }
 
-        executeTwoCommandPipeline(leftCmd, rightCmd, cwd);
+        if (!leftIsBuiltin && !rightIsBuiltin) {
+          executeTwoCommandPipeline(leftCmd, rightCmd, cwd);
+          continue;
+        }
+
+        byte[] pipedBytes;
+        if (leftIsBuiltin)
+          pipedBytes = runBuiltinAndCapture(leftCmd, builtins, commands, cwd).getBytes();
+        else
+          pipedBytes = runExternalAndCapture(leftCmd, cwd);
+
+        if (rightIsBuiltin) {
+          String out = runBuiltinAndCapture(rightCmd, builtins, commands, cwd);
+          if (!out.isEmpty())
+            System.out.print(out);
+        } else {
+          runExternalWithInput(rightCmd, cwd, pipedBytes);
+        }
         continue;
       }
 
