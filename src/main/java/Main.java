@@ -507,6 +507,7 @@ public class Main {
 
     Set<String> builtins = new HashSet<>(Arrays.asList("exit", "echo", "pwd", "cd", "type", "history"));
     List<String> historyEntries = new ArrayList<>();
+    int[] historyAppendCursor = new int[] { 0 };
 
     Map<String, String> commands = new HashMap<>();
     String PATH = System.getenv("PATH");
@@ -719,6 +720,7 @@ public class Main {
               if (!line.isEmpty())
                 historyEntries.add(line);
             }
+            historyAppendCursor[0] = historyEntries.size();
           } catch (IOException ignored) {
           }
           continue;
@@ -729,6 +731,18 @@ public class Main {
               writer.write(entry);
               writer.newLine();
             }
+            historyAppendCursor[0] = historyEntries.size();
+          } catch (IOException ignored) {
+          }
+          continue;
+        }
+        if (tokens.length >= 3 && tokens[1].equals("-a")) {
+          try (BufferedWriter writer = new BufferedWriter(new FileWriter(tokens[2], true))) {
+            for (int i = historyAppendCursor[0]; i < historyEntries.size(); i++) {
+              writer.write(historyEntries.get(i));
+              writer.newLine();
+            }
+            historyAppendCursor[0] = historyEntries.size();
           } catch (IOException ignored) {
           }
           continue;
