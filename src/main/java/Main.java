@@ -127,6 +127,23 @@ public class Main {
           tabBufferSnapshot = "";
           continue;
         }
+        if (b2 == '[' && b3 == 'B') { // Down arrow
+          String old = buffer.toString();
+          if (historyCursor < historyEntries.size()) {
+            historyCursor++;
+            if (historyCursor == historyEntries.size()) {
+              buffer.setLength(0);
+            } else {
+              String recalled = historyEntries.get(historyCursor);
+              buffer.setLength(0);
+              buffer.append(recalled);
+            }
+            redrawPromptLine(buffer.toString(), old);
+          }
+          sawTabOnCurrentBuffer = false;
+          tabBufferSnapshot = "";
+          continue;
+        }
         continue;
       }
 
