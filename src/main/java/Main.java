@@ -85,8 +85,22 @@ public class Main {
     if (lastSpace == -1)
       return matches;
 
-    String prefix = currentBuffer.substring(lastSpace + 1);
-    File dir = new File(cwd);
+    String token = currentBuffer.substring(lastSpace + 1);
+    String dirPart = "";
+    String prefix = token;
+    int lastSlash = token.lastIndexOf('/');
+    if (lastSlash != -1) {
+      dirPart = token.substring(0, lastSlash + 1);
+      prefix = token.substring(lastSlash + 1);
+    }
+
+    File dir;
+    if (dirPart.isEmpty()) {
+      dir = new File(cwd);
+    } else {
+      File rawDir = new File(dirPart);
+      dir = rawDir.isAbsolute() ? rawDir : new File(cwd, dirPart);
+    }
     File[] files = dir.listFiles();
     if (files == null)
       return matches;
@@ -94,7 +108,7 @@ public class Main {
     for (File f : files) {
       String name = f.getName();
       if (name.startsWith(prefix))
-        matches.add(name);
+        matches.add(dirPart + name);
     }
     Collections.sort(matches);
     return matches;
@@ -216,9 +230,9 @@ public class Main {
           List<String> fileMatches = getFilenameMatches(current, cwd);
           if (fileMatches.size() == 1) {
             int lastSpace = current.lastIndexOf(' ');
-            String prefix = current.substring(lastSpace + 1);
+            String token = current.substring(lastSpace + 1);
             String completion = fileMatches.get(0) + " ";
-            String suffix = completion.substring(prefix.length());
+            String suffix = completion.substring(token.length());
             buffer.append(suffix);
             System.out.print(suffix);
             System.out.flush();
