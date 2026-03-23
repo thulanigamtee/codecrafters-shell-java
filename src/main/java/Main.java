@@ -248,6 +248,22 @@ public class Main {
             System.out.flush();
             sawTabOnCurrentBuffer = false;
             tabBufferSnapshot = "";
+          } else if (fileMatches.size() > 1) {
+            if (sawTabOnCurrentBuffer && tabBufferSnapshot.equals(current)) {
+              List<String> displayMatches = new ArrayList<>();
+              for (PathMatch match : fileMatches)
+                displayMatches.add(match.text + (match.isDirectory ? "/" : ""));
+              String listing = String.join("  ", displayMatches);
+              System.out.print("\n" + listing + "\n$ " + current);
+              System.out.flush();
+              sawTabOnCurrentBuffer = false;
+              tabBufferSnapshot = "";
+            } else {
+              System.out.print('\u0007');
+              System.out.flush();
+              sawTabOnCurrentBuffer = true;
+              tabBufferSnapshot = current;
+            }
           } else {
             System.out.print('\u0007');
             System.out.flush();
