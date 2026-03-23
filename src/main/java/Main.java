@@ -666,7 +666,17 @@ public class Main {
 
       else if (cmd.equals("history")) {
         StringBuilder out = new StringBuilder();
-        for (int i = 0; i < historyEntries.size(); i++) {
+        int start = 0;
+        if (tokens.length >= 2) {
+          try {
+            int n = Integer.parseInt(tokens[1]);
+            if (n < historyEntries.size())
+              start = historyEntries.size() - n;
+          } catch (NumberFormatException ignored) {
+            start = 0;
+          }
+        }
+        for (int i = start; i < historyEntries.size(); i++) {
           out.append(String.format("%5d  %s%n", i + 1, historyEntries.get(i)));
         }
         writeStdout(out.toString(), stdoutFile, appendStdout);
