@@ -5,6 +5,15 @@ import java.util.concurrent.TimeUnit;
 
 public class Main {
   private static String originalSttyConfig = null;
+  private static class PathMatch {
+    String text;
+    boolean isDirectory;
+
+    PathMatch(String text, boolean isDirectory) {
+      this.text = text;
+      this.isDirectory = isDirectory;
+    }
+  }
 
   private static String runShellCommand(String command) throws IOException, InterruptedException {
     Process p = new ProcessBuilder("sh", "-c", command).start();
@@ -79,8 +88,8 @@ public class Main {
     return prefix;
   }
 
-  private static List<String> getFilenameMatches(String currentBuffer, String cwd) {
-    List<String> matches = new ArrayList<>();
+  private static List<PathMatch> getFilenameMatches(String currentBuffer, String cwd) {
+    List<PathMatch> matches = new ArrayList<>();
     int lastSpace = currentBuffer.lastIndexOf(' ');
     if (lastSpace == -1)
       return matches;
@@ -108,9 +117,9 @@ public class Main {
     for (File f : files) {
       String name = f.getName();
       if (name.startsWith(prefix))
-        matches.add(dirPart + name);
+        matches.add(new PathMatch(dirPart + name, f.isDirectory()));
     }
-    Collections.sort(matches);
+    matches.sort(Comparator.comparing(m -> m.text));
     return matches;
   }
 
@@ -227,11 +236,12 @@ public class Main {
             }
           }
         } else {
-          List<String> fileMatches = getFilenameMatches(current, cwd);
+          List<PathMatch> fileMatches = getFilenameMatches(current, cwd);
           if (fileMatches.size() == 1) {
             int lastSpace = current.lastIndexOf(' ');
             String token = current.substring(lastSpace + 1);
-            String completion = fileMatches.get(0) + " ";
+            PathMatch match = fileMatches.get(0);
+            String completion = match.text + (match.isDirectory ? "/" : " ");
             String suffix = completion.substring(token.length());
             buffer.append(suffix);
             System.out.print(suffix);
