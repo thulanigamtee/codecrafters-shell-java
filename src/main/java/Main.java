@@ -391,33 +391,38 @@ public class Main {
     p.waitFor();
   }
 
-  private static void executeTwoCommandPipeline(String[] leftCmd, String[] rightCmd, String cwd) throws Exception {
-    ProcessBuilder leftBuilder = new ProcessBuilder(leftCmd);
-    leftBuilder.directory(new File(cwd));
-    leftBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
+  private static void executeExternalPipeline(List<String[]> stages, String cwd) throws Exception {
+    List<Process> processes = new ArrayList<>();
+    for (String[] stage : stages) {
+      ProcessBuilder pb = new ProcessBuilder(stage);
+      pb.directory(new File(cwd));
+      pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+      processes.add(pb.start());
+    }
 
-    ProcessBuilder rightBuilder = new ProcessBuilder(rightCmd);
-    rightBuilder.directory(new File(cwd));
-    rightBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
-
-    Process leftProcess = leftBuilder.start();
-    Process rightProcess = rightBuilder.start();
-
-    Thread pipeThread = new Thread(() -> {
-      try (InputStream leftOut = leftProcess.getInputStream();
-          OutputStream rightIn = rightProcess.getOutputStream()) {
-        byte[] buf = new byte[8192];
-        int n;
-        while ((n = leftOut.read(buf)) != -1) {
-          rightIn.write(buf, 0, n);
-          rightIn.flush();
+    List<Thread> pipeThreads = new ArrayList<>();
+    for (int i = 0; i < processes.size() - 1; i++) {
+      Process from = processes.get(i);
+      Process to = processes.get(i + 1);
+      Thread t = new Thread(() -> {
+        try (InputStream leftOut = from.getInputStream();
+            OutputStream rightIn = to.getOutputStream()) {
+          byte[] buf = new byte[8192];
+          int n;
+          while ((n = leftOut.read(buf)) != -1) {
+            rightIn.write(buf, 0, n);
+            rightIn.flush();
+          }
+        } catch (IOException ignored) {
         }
-      } catch (IOException ignored) {
-      }
-    });
+      });
+      t.start();
+      pipeThreads.add(t);
+    }
 
+    Process last = processes.get(processes.size() - 1);
     Thread outputThread = new Thread(() -> {
-      try (InputStream rightOut = rightProcess.getInputStream()) {
+      try (InputStream rightOut = last.getInputStream()) {
         byte[] buf = new byte[8192];
         int n;
         while ((n = rightOut.read(buf)) != -1) {
@@ -427,21 +432,25 @@ public class Main {
       } catch (IOException ignored) {
       }
     });
-
-    pipeThread.start();
     outputThread.start();
 
-    rightProcess.waitFor();
-    if (leftProcess.isAlive()) {
-      leftProcess.destroy();
-      leftProcess.waitFor(1, TimeUnit.SECONDS);
-      if (leftProcess.isAlive())
-        leftProcess.destroyForcibly();
-    } else {
-      leftProcess.waitFor();
+    last.waitFor();
+    for (int i = 0; i < processes.size() - 1; i++) {
+      Process p = processes.get(i);
+      if (p.isAlive()) {
+        p.destroy();
+        p.waitFor(1, TimeUnit.SECONDS);
+        if (p.isAlive())
+          p.destroyForcibly();
+      }
+    }
+    for (Process p : processes) {
+      if (p != last)
+        p.waitFor();
     }
 
-    pipeThread.join();
+    for (Thread t : pipeThreads)
+      t.join();
     outputThread.join();
   }
 
@@ -482,53 +491,79 @@ public class Main {
       if (tokens.length == 0)
         continue;
 
-      int pipeIndex = -1;
-      for (int i = 0; i < tokens.length; i++) {
-        if (tokens[i].equals("|")) {
-          pipeIndex = i;
-          break;
-        }
+      int pipeCount = 0;
+      for (String t : tokens) {
+        if (t.equals("|"))
+          pipeCount++;
       }
 
-      if (pipeIndex != -1) {
-        if (pipeIndex == 0 || pipeIndex == tokens.length - 1) {
+      if (pipeCount > 0) {
+        List<String[]> stages = new ArrayList<>();
+        List<String> currentStage = new ArrayList<>();
+        boolean invalidPipeline = false;
+
+        for (String t : tokens) {
+          if (t.equals("|")) {
+            if (currentStage.isEmpty()) {
+              invalidPipeline = true;
+              break;
+            }
+            stages.add(currentStage.toArray(new String[0]));
+            currentStage.clear();
+          } else {
+            currentStage.add(t);
+          }
+        }
+
+        if (currentStage.isEmpty())
+          invalidPipeline = true;
+        else
+          stages.add(currentStage.toArray(new String[0]));
+
+        if (invalidPipeline) {
           writeStderr("invalid pipeline\n", null, false);
           continue;
         }
 
-        String[] leftCmd = Arrays.copyOfRange(tokens, 0, pipeIndex);
-        String[] rightCmd = Arrays.copyOfRange(tokens, pipeIndex + 1, tokens.length);
+        boolean allExternal = true;
+        for (String[] stage : stages) {
+          if (builtins.contains(stage[0])) {
+            allExternal = false;
+          } else if (!commands.containsKey(stage[0])) {
+            writeStderr(stage[0] + ": command not found\n", null, false);
+            invalidPipeline = true;
+            break;
+          }
+        }
+        if (invalidPipeline)
+          continue;
 
-        boolean leftIsBuiltin = builtins.contains(leftCmd[0]);
-        boolean rightIsBuiltin = builtins.contains(rightCmd[0]);
-
-        if (!leftIsBuiltin && !commands.containsKey(leftCmd[0])) {
-          writeStderr(leftCmd[0] + ": command not found\n", null, false);
+        if (allExternal) {
+          executeExternalPipeline(stages, cwd);
           continue;
         }
 
-        if (!rightIsBuiltin && !commands.containsKey(rightCmd[0])) {
-          writeStderr(rightCmd[0] + ": command not found\n", null, false);
-          continue;
-        }
+        byte[] pipedBytes = new byte[0];
+        for (int i = 0; i < stages.size(); i++) {
+          String[] stage = stages.get(i);
+          boolean isLast = i == stages.size() - 1;
+          boolean isBuiltin = builtins.contains(stage[0]);
 
-        if (!leftIsBuiltin && !rightIsBuiltin) {
-          executeTwoCommandPipeline(leftCmd, rightCmd, cwd);
-          continue;
-        }
+          if (isLast) {
+            if (isBuiltin) {
+              String out = runBuiltinAndCapture(stage, builtins, commands, cwd);
+              if (!out.isEmpty())
+                System.out.print(out);
+            } else {
+              runExternalWithInput(stage, cwd, pipedBytes);
+            }
+            break;
+          }
 
-        byte[] pipedBytes;
-        if (leftIsBuiltin)
-          pipedBytes = runBuiltinAndCapture(leftCmd, builtins, commands, cwd).getBytes();
-        else
-          pipedBytes = runExternalAndCapture(leftCmd, cwd);
-
-        if (rightIsBuiltin) {
-          String out = runBuiltinAndCapture(rightCmd, builtins, commands, cwd);
-          if (!out.isEmpty())
-            System.out.print(out);
-        } else {
-          runExternalWithInput(rightCmd, cwd, pipedBytes);
+          if (isBuiltin)
+            pipedBytes = runBuiltinAndCapture(stage, builtins, commands, cwd).getBytes();
+          else
+            pipedBytes = runExternalAndCapture(stage, cwd);
         }
         continue;
       }
