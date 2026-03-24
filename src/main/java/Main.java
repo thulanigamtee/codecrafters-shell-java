@@ -249,20 +249,36 @@ public class Main {
             sawTabOnCurrentBuffer = false;
             tabBufferSnapshot = "";
           } else if (fileMatches.size() > 1) {
-            if (sawTabOnCurrentBuffer && tabBufferSnapshot.equals(current)) {
-              List<String> displayMatches = new ArrayList<>();
-              for (PathMatch match : fileMatches)
-                displayMatches.add(match.text + (match.isDirectory ? "/" : ""));
-              String listing = String.join("  ", displayMatches);
-              System.out.print("\n" + listing + "\n$ " + current);
+            int lastSpace = current.lastIndexOf(' ');
+            String token = current.substring(lastSpace + 1);
+            List<String> matchTexts = new ArrayList<>();
+            for (PathMatch match : fileMatches)
+              matchTexts.add(match.text);
+
+            String lcp = longestCommonPrefix(matchTexts);
+            if (lcp.length() > token.length()) {
+              String suffix = lcp.substring(token.length());
+              buffer.append(suffix);
+              System.out.print(suffix);
               System.out.flush();
               sawTabOnCurrentBuffer = false;
               tabBufferSnapshot = "";
             } else {
-              System.out.print('\u0007');
-              System.out.flush();
-              sawTabOnCurrentBuffer = true;
-              tabBufferSnapshot = current;
+              if (sawTabOnCurrentBuffer && tabBufferSnapshot.equals(current)) {
+                List<String> displayMatches = new ArrayList<>();
+                for (PathMatch match : fileMatches)
+                  displayMatches.add(match.text + (match.isDirectory ? "/" : ""));
+                String listing = String.join("  ", displayMatches);
+                System.out.print("\n" + listing + "\n$ " + current);
+                System.out.flush();
+                sawTabOnCurrentBuffer = false;
+                tabBufferSnapshot = "";
+              } else {
+                System.out.print('\u0007');
+                System.out.flush();
+                sawTabOnCurrentBuffer = true;
+                tabBufferSnapshot = current;
+              }
             }
           } else {
             System.out.print('\u0007');
